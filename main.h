@@ -1,5 +1,30 @@
 #pragma once
 
+#ifdef fabs
+#undef fabs
+#endif
+#ifdef fabsf
+#undef fabsf
+#endif
+#ifdef fabsl
+#undef fabsl
+#endif
+#ifdef abs
+#undef abs
+#endif
+#ifdef strtod
+#undef strtod
+#endif
+#ifdef strtof
+#undef strtof
+#endif
+#ifdef strtol
+#undef strtol
+#endif
+#ifdef strtoul
+#undef strtoul
+#endif
+
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 
