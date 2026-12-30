@@ -1,10 +1,17 @@
 #pragma once
 
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <cstdio>
+
 #include <Windows.h>
 #include <d3d9.h>
 #include <d3dx9.h>
 #include <string>
-#include <stdlib.h>
 #include <vector>
 #include <memory>
 #include <Psapi.h>
