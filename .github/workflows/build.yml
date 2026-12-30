@@ -20,11 +20,18 @@ jobs:
       shell: pwsh
       run: |
         $proj = Get-ChildItem -Recurse -Filter *.vcxproj | Select-Object -First 1
+        if (-not $proj) { Write-Error "No .vcxproj found"; exit 1 }
+        $deps = Join-Path (Split-Path $proj.FullName) "deps"
+        $dirs = @($deps)
+        if (Test-Path $deps) {
+          $dirs += Get-ChildItem $deps -Recurse -Directory | ForEach-Object { $_.FullName }
+        }
+        $inc = ($dirs | Sort-Object -Unique) -join ';'
         $content = Get-Content $proj.FullName -Raw
-        $content = $content -replace '<AdditionalIncludeDirectories>', "<AdditionalIncludeDirectories>`$(MSBuildProjectDirectory)\deps;"
-        $content = $content -replace '<AdditionalLibraryDirectories>', "<AdditionalLibraryDirectories>`$(MSBuildProjectDirectory)\deps;"
+        $content = $content -replace '<AdditionalIncludeDirectories>', "<AdditionalIncludeDirectories>$inc;"
+        $content = $content -replace '<AdditionalLibraryDirectories>', "<AdditionalLibraryDirectories>$deps;"
         Set-Content $proj.FullName $content
-        Write-Host "Patched vcxproj with deps path"
+        Write-Host "Patched include dirs: $inc"
 
     - name: Auto-detect config/platform and build
       shell: pwsh
