@@ -16,22 +16,15 @@ jobs:
     - name: Setup MSBuild
       uses: microsoft/setup-msbuild@v2
 
-    - name: Download and install DirectX SDK (June 2010)
+    - name: Add deps to include/lib paths
       shell: pwsh
       run: |
-        $url = "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe"
-        $out = "$env:TEMP\directx_Jun2010_redist.exe"
-        Write-Host "Downloading DirectX SDK..."
-        Invoke-WebRequest -Uri $url -OutFile $out
-        Write-Host "Extracting..."
-        $extract = "$env:TEMP\dxsdk"
-        New-Item -ItemType Directory -Force -Path $extract | Out-Null
-        Start-Process -FilePath $out -ArgumentList "/Q", "/T:$extract" -Wait
-        Write-Host "Installing..."
-        $msi = Get-ChildItem $extract -Filter "DXSDK_*.msi" | Select-Object -First 1
-        if (-not $msi) { Write-Error "DXSDK MSI not found"; exit 1 }
-        Start-Process -FilePath "msiexec.exe" -ArgumentList "/i", "`"$($msi.FullName)`"", "/qn", "/norestart" -Wait
-        Write-Host "DirectX SDK installed."
+        $proj = Get-ChildItem -Recurse -Filter *.vcxproj | Select-Object -First 1
+        $content = Get-Content $proj.FullName -Raw
+        $content = $content -replace '<AdditionalIncludeDirectories>', "<AdditionalIncludeDirectories>`$(MSBuildProjectDirectory)\deps;"
+        $content = $content -replace '<AdditionalLibraryDirectories>', "<AdditionalLibraryDirectories>`$(MSBuildProjectDirectory)\deps;"
+        Set-Content $proj.FullName $content
+        Write-Host "Patched vcxproj with deps path"
 
     - name: Auto-detect config/platform and build
       shell: pwsh
@@ -51,9 +44,7 @@ jobs:
                 $configs += @{ cfg = $Matches['cfg']; plat = $Matches['plat'] }
             }
         }
-
         if ($configs.Count -eq 0) { Write-Error "No ProjectConfiguration found"; exit 1 }
-        Write-Host "Found configs:"
         $configs | ForEach-Object { Write-Host "  $($_.cfg)|$($_.plat)" }
 
         $pick = $configs | Where-Object { $_.cfg -match 'Release' -and $_.plat -match 'Win32' } | Select-Object -First 1
