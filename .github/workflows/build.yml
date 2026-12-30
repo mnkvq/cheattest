@@ -24,7 +24,7 @@ jobs:
         $deps = Join-Path (Split-Path $proj.FullName) "deps"
         $dirs = @($deps)
         if (Test-Path $deps) {
-          $dirs += Get-ChildItem $deps -Recurse -Directory | Where-Object { $_.Name -notin @('rw','enums','meta') } | ForEach-Object { $_.FullName }
+          $dirs += Get-ChildItem $deps -Recurse -Directory | ForEach-Object { $_.FullName }
         }
         $inc = ($dirs | Sort-Object -Unique) -join ';'
         $content = Get-Content $proj.FullName -Raw
