@@ -16,26 +16,45 @@ jobs:
     - name: Setup MSBuild
       uses: microsoft/setup-msbuild@v2
 
-    - name: Find solution / project
-      id: find
+    - name: Auto-detect config/platform and build
       shell: pwsh
       run: |
         $proj = Get-ChildItem -Recurse -Filter *.vcxproj | Select-Object -First 1
         if (-not $proj) { Write-Error "No .vcxproj found"; exit 1 }
         Write-Host "Project: $($proj.FullName)"
-        "proj=$($proj.FullName)" >> $env:GITHUB_OUTPUT
 
-    - name: Build
-      shell: pwsh
-      run: |
-        msbuild "${{ steps.find.outputs.proj }}" /p:Configuration=Release /p:Platform=Win32 /m /verbosity:minimal
+        [xml]$xml = Get-Content $proj.FullName
+        $ns = New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
+        $ns.AddNamespace("msb", "http://schemas.microsoft.com/developer/msbuild/2003")
+
+        $configs = @()
+        foreach ($pc in $xml.SelectNodes("//msb:ProjectConfiguration", $ns)) {
+            $inc = $pc.GetAttribute("Include")
+            if ($inc -match "^(?<cfg>[^|]+)\|(?<plat>.+)$") {
+                $configs += @{ cfg = $Matches['cfg']; plat = $Matches['plat'] }
+            }
+        }
+
+        if ($configs.Count -eq 0) { Write-Error "No ProjectConfiguration found"; exit 1 }
+        Write-Host "Found configs:"
+        $configs | ForEach-Object { Write-Host "  $($_.cfg)|$($_.plat)" }
+
+        $pick = $configs | Where-Object { $_.cfg -match 'Release' -and $_.plat -match 'Win32' } | Select-Object -First 1
+        if (-not $pick) { $pick = $configs | Where-Object { $_.cfg -match 'Release' } | Select-Object -First 1 }
+        if (-not $pick) { $pick = $configs | Where-Object { $_.cfg -match 'Debug' } | Select-Object -First 1 }
+        if (-not $pick) { $pick = $configs[0] }
+
+        Write-Host "Building: $($pick.cfg)|$($pick.plat)"
+        msbuild $proj.FullName /p:Configuration=$($pick.cfg) /p:Platform=$($pick.plat) /m /verbosity:minimal
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Upload DLL
       uses: actions/upload-artifact@v4
       with:
         name: cheat-dll
         path: |
-          **/Release/*.dll
-          **/Release/*.asi
-          **/x86/Release/*.dll
-          **/x86/Release/*.asi
+          **/*.dll
+          **/*.asi
+          !**/packages/**
+          !**/.vs/**
+          !**/obj/**
